@@ -96,7 +96,7 @@ Owner fed a new photo sheet with **everything**: caps A-Z (3 rows), lowers a-z (
 5. **Profile 1 parity** — `render_with_glyphs` (buckets path) still has the legacy sc-gated erosion; same bug class, out of scope so far.
 6. **Commit** — `_p2_*.py` scripts + `styles/_p2_stage/` (incl. `staged_meta.json`). `.labeled/` + `outputs/` gitignored by design. V2 enrollment (`dca41ee`) + backups (`bb7c11d`) committed.
 7. **Same y-index bug in the other two renderers** — `render_text_image` (~160) and `render_with_glyphs` (~511) still use the global `li` for baseline `y`; only `render_labeled` got the fix (2026-11-19, then replaced by incremental pagination 2026-12-03).
-8. **Commit everything since 2026-11-19** — `inference.py` (y-index fix, finetune knobs, margins, `f` shrink), `convert.py` (`--target-h`), the `_p2_*` / `_metrics` / `_ref_*` scripts. Blocked: `git` refuses the repo ("dubious ownership" on `E:/Brain`) — needs `git config --global --add safe.directory E:/Brain` (owner decision, global config change).
+8. **Commit everything since 2026-11-19** — `inference.py` (y-index fix, finetune knobs, margins, `f` shrink), `convert.py` (`--target-h`), the `_p2_*` / `_metrics` / `_ref_*` scripts. **Blocker corrected 2026-12-03:** `E:\Brain` is the *legacy* vault repo (last commit 2026-09-27, same remote as the live vault) — it tracks neither `HandwriteAI/` nor `Second-Brain/`, so committing there would only record the old vault's deletion. HandwriteAI needs its own `git init`, or the legacy `E:\Brain\.git` should be archived (owner decision). Details: [[handwrite-ai-p2-finetune]].
 
 Resolved (2026-10-15): pool-replace item done (full replace, owner's call); degenerate-cluster-crops item moot (clusters dropped).
 
