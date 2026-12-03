@@ -2,9 +2,9 @@
 module: "handwrite-ai"
 topic: "HandwriteAI Profile 2 — exact-letter handwriting renderer (WIP)"
 tags: [handwrite-ai, handwriting, renderer, glyphs, profile-2, wip]
-last_updated: "2026-10-17"
+last_updated: "2026-12-03"
 confidence: high
-description: "Profile 2 of HandwriteAI (E:\Brain\HandwriteAI): exact-letter renderer pasting the user's real ink crops. Session log 2026-10-14→17: pool rebuild, ink normalization, FULL pool replace from the owner's new photo sheet, component-based re-harvest fixing floating/detached descenders, then fixed landscape 3500x1800 pages with pagination. STATUS: working — descenders seated, landscape output, verified render 2026-10-17."
+description: "Profile 2 of HandwriteAI (E:\Brain\HandwriteAI): exact-letter renderer pasting the user's real ink crops. Session log 2026-10-14→17: pool rebuild, ink normalization, FULL pool replace from the owner's new photo sheet, component-based re-harvest fixing floating/detached descenders, then fixed landscape 3500x1800 pages with pagination. 2026-11-19: multi-page blank-page bug fixed in render_labeled only. 2026-12-03: geometry finetune — canonical glyph heights + fitted baselines + style-driven layout knobs, see [[handwrite-ai-p2-finetune]]."
 ---
 
 ## For future agent
@@ -89,11 +89,14 @@ Owner fed a new photo sheet with **everything**: caps A-Z (3 rows), lowers a-z (
 - Verified renders 2026-10-16: `outputs/v3_pangram`, `v3_descenders`, `v3_passage`, `v3_punct`, `v3_caps` — all legible, **descenders seated on the baseline, tails attached**.
 
 ## Still to do
-1. **Aesthetic tuning** — `THICK_SCALE` is the knob; owner judges by eye.
+1. **Aesthetic tuning** — done 2026-12-03 down to the library ceiling; further gains need a **new high-res alphabet sheet photo** (see [[handwrite-ai-p2-finetune]] limits), not more knob turning.
 2. **Caps-line joins** — `ABCDEFGHIJKLMNOPQRSTUVWXYZ` runs slightly blobby at welds (pre-existing joining behavior, not a thickness bug).
-3. **More variants per letter** — NOW the top polish item: pool is 1 variant/char, so repeated letters paste identically. If the owner wants natural variation, enroll a SECOND sheet (or harvest variants from notes pages) and merge — same pipeline, `--replace` becomes default merge.
-4. **Profile 1 parity** — `render_with_glyphs` (buckets path) still has the legacy sc-gated erosion; same bug class, out of scope so far.
-5. **Commit** — `_p2_*.py` scripts + `styles/_p2_stage/` (incl. `staged_meta.json`). `.labeled/` + `outputs/` gitignored by design. V2 enrollment (`dca41ee`) + backups (`bb7c11d`) committed; the 2026-10-16 descender fix is the pending commit.
+3. **More variants per letter** — pool is still 1 variant/char, so repeated letters paste identically. A SECOND sheet (or harvests from notes pages) would add variation; same pipeline, `--replace` becomes default merge.
+4. **Unenrolled punctuation** — `& ' ( ) * . ; > ?` still fall back to a printed font (sized correctly since 2026-12-03, but not the owner's hand). Needs the same new sheet to include punctuation.
+5. **Profile 1 parity** — `render_with_glyphs` (buckets path) still has the legacy sc-gated erosion; same bug class, out of scope so far.
+6. **Commit** — `_p2_*.py` scripts + `styles/_p2_stage/` (incl. `staged_meta.json`). `.labeled/` + `outputs/` gitignored by design. V2 enrollment (`dca41ee`) + backups (`bb7c11d`) committed.
+7. **Same y-index bug in the other two renderers** — `render_text_image` (~160) and `render_with_glyphs` (~511) still use the global `li` for baseline `y`; only `render_labeled` got the fix (2026-11-19, then replaced by incremental pagination 2026-12-03).
+8. **Commit everything since 2026-11-19** — `inference.py` (y-index fix, finetune knobs, margins, `f` shrink), `convert.py` (`--target-h`), the `_p2_*` / `_metrics` / `_ref_*` scripts. Blocked: `git` refuses the repo ("dubious ownership" on `E:/Brain`) — needs `git config --global --add safe.directory E:/Brain` (owner decision, global config change).
 
 Resolved (2026-10-15): pool-replace item done (full replace, owner's call); degenerate-cluster-crops item moot (clusters dropped).
 
@@ -102,12 +105,30 @@ Resolved (2026-10-15): pool-replace item done (full replace, owner's call); dege
 Owner request: the old output was a tall vertical strip (`width=1600`, height = `line_h*lines + 140`). Now every renderer produces **fixed landscape pages of 3500×1800** and paginates when the text is taller than one page.
 
 - **Signature:** `render_text_image` / `render_with_glyphs` / `render_labeled` take `width=3500`, new `page_h=1800` (kills the auto-grow), and **return `List[Image.Image]`** (one per page; a single page is still a 1-element list). `page_h=None` restores the old single auto-height strip.
-- **Pagination:** `lines_per_page = (page_h - 140) // line_h`. For `line_h = target_h*2.8 = 157` (labeled + buckets at `target_h=56`) that is **10 lines/page**; the font renderer (`line_h = font_size*2.1 = 121`) fits **13 lines/page**. The draw loop is **byte-identical** to before — only the canvas is swapped at page boundaries (`li % lines_per_page == 0`), so glyph ink, jitter, welds, word gaps, and per-line seeds are unchanged (owner constraint: "do not change how the words look").
+- **Pagination:** `lines_per_page = (page_h - 140) // line_h`. For `line_h = target_h*2.8 = 157` (labeled + buckets at `target_h=56`) that is **10 lines/page**; the font renderer (`line_h = font_size*2.1 = 121`) fits **13 lines/page**. The draw loop is **byte-identical** to before — only the canvas is swapped at page boundaries (`li % lines_per_page == 0`), so glyph ink, jitter, welds, word gaps, and per-line seeds are unchanged (owner constraint: "do not change how the words look"). **(CORRECTED 2026-11-19: swapping the canvas alone was NOT enough — baseline `y` still used the global line index, so page 2+ drew below the canvas. See the pagination-bug section below.)**
 - **Export:** `export_outputs` now returns `{format: [paths]}`. PNG/SVG emit one file per page (`…-p1.png`, `-p2`… when multi-page; the un-suffixed name when single). PDF is always **one multi-page file** (reportlab `showPage()` per page; PIL `save_all`+`append_images` fallback).
 - **CLI:** `python convert.py … --width 3500 --page-h 1800` (both defaults now). `--page-h 0` = old single strip. Prints `pages: N at 3500x1800`.
 - **Gradio:** Generate previews page 1 and reports "N page(s) 3500x1800"; Download exports all pages.
-- **Verified 2026-10-17:** labeled short → 1 page; long 6-para → 3 pages × 3500×1800; `page_h=None` → 3500×3728 strip; font → 3500×1800; buckets → 2 pages; export → 3 PNGs + 1 three-page PDF (pypdf). CLI + Gradio handlers end-to-end OK.
-- **Manual verification:** rendered look unverified by agent — eyeball the output PNGs.
+- **Verified 2026-10-17:** labeled short → 1 page; long 6-para → 3 pages × 3500×1800; `page_h=None` → 3500×3728 strip; font → 3500×1800; buckets → 2 pages; export → 3 PNGs + 1 three-page PDF (pypdf). CLI + Gradio handlers end-to-end OK. **(CORRECTED 2026-11-19: only page COUNTS and file structure were checked — page 2+ was never eyeballed, and was in fact blank. See the pagination-bug section below.)**
+- **Manual verification:** rendered look unverified by agent — eyeball the output PNGs. (Proven right on 2026-11-19: the blank-page bug shipped for 5 weeks because pages 2+ were never looked at.)
+
+## Pagination bug — pages 2+ were BLANK (found 2026-11-19, fixed in render_labeled only)
+
+**Symptom:** any multi-page labeled render had real ink on page 1 only, a couple of lines hugging the bottom edge of page 2, and zero ink on every page after that. Page COUNTS were correct, so CLI/Gradio/pypdf checks all passed.
+
+**Root cause:** `render_labeled`'s draw loop computed the baseline from the **global** line index — `yb = 70 + li * line_h` — while the canvas resets every `lines_per_page` lines. On page 2+ `li` keeps growing (`16, 17, …`), so `y` runs past `page_h=1800` and the ink is drawn below the canvas (off-image). The `lined` branch already used a page-local index (`range(n_here)`), which is the intended pattern.
+
+**Fix (in `inference.py`, `render_labeled` only):** `yb = 70 + (li % lines_per_page) * line_h + lrng.normal(0, 1.0)`. Page 1 is byte-identical (`li % lines_per_page == li` there) and per-line seeds still key off the global `li`, so jitter/welds/word gaps are unchanged — the owner's "do not change how the words look" constraint holds.
+
+**Still broken (NOT fixed, owner call):** the identical `yb = 70 + li * line_h` bug is at `render_text_image` (~line 160) and `render_with_glyphs` (~line 511). Font and buckets modes will emit blank pages 2+ until the same one-line fix is applied.
+
+**Why nobody noticed for 5 weeks:** the PDF-1 / scan / prune helper scripts pass `page_h=None` (single auto-height strip), so they were never affected; and 2026-10-17's "verified 3-page render" only counted pages.
+
+**Evidence:** ink-density scan of `outputs/*.png` — pre-fix `p3/p4/p5` = 0 ink rows; post-fix all 5 pages ~250k–420k ink px spanning rows 16–1615. Repro/render helper: `_postlab_render.py <target_h>` (one-off, `data/postlab-structures-unions.txt`).
+
+## 2026-12-03 — geometry finetune (sloppy → measured)
+
+Owner: renders still looked "sloppy" next to their real writing. Root cause was **the crop library, not the style numbers**: `manifest.json` had `bb = 1.0` for all 74 glyphs (descenders floated) and the alphabet sheet was written at 13–34px body heights, so one global scale could never make a word even. Every glyph is now normalised to canonical heights (x 17 / ascender 26 / cap 24 / digit 21), descender baselines come from a per-band **line** fit (the sheet photo is rotated), and `render_labeled` gained style-driven knobs (`line_pitch`, `word_gap`, `tracking`, `join_cap`, `thick_boost`, `soft_edge`, `ink_rgb`, `para_gap`, `fallback_scale`, jitter) plus `--target-h`. Full diagnosis, knob table, before/after metrics and remaining limits: **[[handwrite-ai-p2-finetune]]**. Profile 1 output re-measured after the change — unchanged.
 
 ## File map
 | Path | Role |
@@ -119,7 +140,9 @@ Owner request: the old output was a tall vertical strip (`width=1600`, height = 
 | `E:\Brain\HandwriteAI/_p2_normalize_ink.py` | binarize + width-normalize library to 1.91px native (**skipped for V2** — sheet already uniform) |
 | `E:\Brain\HandwriteAI/styles/profile_002.labeled/` | live library (71 chars / 74 glyphs, sheet-only); backups `.bak-rebuild2`, `.bak-normalize`, `.bak-normalize-v1` |
 | `E:\Brain\HandwriteAI/styles/_p2_stage/` | staged V2 raw sheet crops + `staged.json` + `staged_meta.json` (per-crop `top`, `cx`, `band`, `bb`) |
-| `E:\Brain\HandwriteAI/styles/profile_002.style` | writer features (thickness_px=1.91 — the target source) |
-| `E:\Brain\HandwriteAI/convert.py` | CLI: `--profile 002 --mode labeled --seed 7 --text "..."` (+ `--width 3500 --page-h 1800` landscape defaults, `--page-h 0` = strip) |
+| `E:\Brain\HandwriteAI/styles/profile_002.style` | writer features (thickness_px=1.91 — the target source) + since 2026-12-03 the layout knobs (`line_pitch`, `word_gap`, `join_cap`, `thick_boost`, `soft_edge`, `ink_rgb`, `para_gap`, `fallback_scale`, jitter) |
+| `E:\Brain\HandwriteAI/_p2_finetune.py` | 2026-12-03 geometry pass: per-band baseline line fit, canonical heights, manifest rewrite, backup `_p2_backup_finetune_20261203/` — see [[handwrite-ai-p2-finetune]] |
+| `E:\Brain\HandwriteAI/_metrics.py` | the one measurement (body/pitch/stroke/slant + ratios) applied to scans AND renders — all finetune numbers come from it |
+| `E:\Brain\HandwriteAI/convert.py` | CLI: `--profile 002 --mode labeled --seed 7 --target-h 94` (+ `--width 3500 --page-h 1800` landscape defaults, `--page-h 0` = strip) |
 
 **Pipeline order (rebuild from scratch):** `_p2_sheet_reharvest2.py` → `_p2_manifest_rebuild.py --replace` → render. (`_p2_normalize_ink.py` is skipped for the V2 sheet — it is natively uniform.)

@@ -327,7 +327,8 @@ Browser dashboard: `index.html` (regenerate: `python .scripts/generate-index.py`
 
 ### Local Builds — HandwriteAI
 > Handwriting renderer at `E:\Brain\HandwriteAI` (PIL/numpy/cv2, no ML). Hub: `[[00-Current-Projects/INDEX|Builds Domain Index]]`.
-- **[[00-Current-Projects/handwrite-ai-profile2|HandwriteAI Profile 2]]** — current workhorse: exact-letter renderer, 69 chars / 756 glyphs, uniform 4.3px ink. **WIP — owner paused for exams; next session = full re-enroll from new sheet.**
+- **[[00-Current-Projects/handwrite-ai-profile2|HandwriteAI Profile 2]]** — current workhorse: exact-letter renderer, **sheet-only pool 71 chars / 74 glyphs** (2026-10-15 full replace), uniform 4.3px ink, landscape 3500×1800 pages. Session log + knobs + still-to-do live on the page.
+- **[[00-Current-Projects/handwrite-ai-p2-finetune|Profile 2 finetune (2026-12-03)]]** — why renders looked sloppy: the crop library (not the style numbers). Canonical glyph heights, per-band baseline line fit, style-driven layout knobs, measured before/after vs the owner's scans.
 - **[[00-Current-Projects/handwrite-ai-profile1|HandwriteAI Profile 1]]** — original hand: 19 letters / 1137 glyphs, font+labeled+buckets render paths, known issues.
 
 ### Business & Side Hustles
